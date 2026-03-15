@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>週報クイズ</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ===== Phase 1: Setup ===== -->
+  <div id="phase-setup" class="phase active">
+    <div class="setup-wrap">
+      <div class="logo-area">
+        <div class="logo-icon">📝</div>
+        <h1 class="logo-title">週報クイズ</h1>
+        <p class="logo-sub">〜 あの人の週報、どれだけ読んでた？ 〜</p>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">⚙️ Supabase 接続設定</h2>
+        <input id="supabase-url" type="text" placeholder="https://xxxx.supabase.co" autocomplete="off" />
+        <input id="supabase-key" type="text" placeholder="eyJhbGci... (anon key)" autocomplete="off" />
+        <p class="hint">※ Supabase ダッシュボード → Project Settings → API で確認できます</p>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">👥 チーム設定</h2>
+        <div id="teams-container">
+          <div class="team-row"><input type="text" class="team-input" value="チームA" /><button class="btn-remove" onclick="removeTeam(this)">✕</button></div>
+          <div class="team-row"><input type="text" class="team-input" value="チームB" /><button class="btn-remove" onclick="removeTeam(this)">✕</button></div>
+          <div class="team-row"><input type="text" class="team-input" value="チームC" /><button class="btn-remove" onclick="removeTeam(this)">✕</button></div>
+          <div class="team-row"><input type="text" class="team-input" value="チームD" /><button class="btn-remove" onclick="removeTeam(this)">✕</button></div>
+        </div>
+        <button class="btn-secondary" onclick="addTeam()">＋ チームを追加</button>
+      </div>
+
+      <div class="card card-row">
+        <h2 class="card-title">🎲 問題数</h2>
+        <input id="quiz-count" type="number" value="10" min="3" max="20" style="width:80px;text-align:center;font-size:1.25rem;" />
+        <span style="color:var(--muted)">問</span>
+      </div>
+
+      <button class="btn-start" onclick="startGame()">
+        クイズを生成してゲーム開始！
+      </button>
+    </div>
+  </div>
+
+  <!-- ===== Phase 2: Loading ===== -->
+  <div id="phase-loading" class="phase">
+    <div class="loading-wrap">
+      <div class="spinner"></div>
+      <h2>Gemini AI がクイズを生成中...</h2>
+      <p class="loading-sub">週報データから面白い問題を探しています</p>
+      <p class="loading-sub" id="loading-status"></p>
+    </div>
+  </div>
+
+  <!-- ===== Phase 3: Game ===== -->
+  <div id="phase-game" class="phase">
+
+    <!-- スコアボード -->
+    <header id="scoreboard">
+      <div id="team-scores"></div>
+      <div id="q-progress"></div>
+    </header>
+
+    <!-- クイズエリア -->
+    <main id="quiz-area">
+      <div id="q-number"></div>
+      <div id="q-text"></div>
+
+      <div id="options-grid">
+        <button class="opt-btn" id="opt-A" onclick="highlightOption('A')">
+          <span class="opt-label" style="background:#3b5bdb">A</span>
+          <span class="opt-text" id="text-A"></span>
+        </button>
+        <button class="opt-btn" id="opt-B" onclick="highlightOption('B')">
+          <span class="opt-label" style="background:#e67700">B</span>
+          <span class="opt-text" id="text-B"></span>
+        </button>
+        <button class="opt-btn" id="opt-C" onclick="highlightOption('C')">
+          <span class="opt-label" style="background:#5c2d91">C</span>
+          <span class="opt-text" id="text-C"></span>
+        </button>
+        <button class="opt-btn" id="opt-D" onclick="highlightOption('D')">
+          <span class="opt-label" style="background:#087f5b">D</span>
+          <span class="opt-text" id="text-D"></span>
+        </button>
+      </div>
+
+      <div id="answer-box" class="hidden">
+        <div id="answer-header">
+          正解は &nbsp;<span id="answer-letter"></span>&nbsp; でした！
+        </div>
+        <div id="answer-explanation"></div>
+      </div>
+    </main>
+
+    <!-- ホストコントロール -->
+    <footer id="host-panel">
+      <div id="host-inner">
+        <button class="btn-sm" id="toggle-host-btn" onclick="toggleHostPanel()" title="Hキーでも切替可能">🎮 MC操作</button>
+        <div id="host-controls">
+          <button class="btn-reveal" id="reveal-btn" onclick="revealAnswer()">✅ 答え合わせ</button>
+          <div id="award-area">
+            <span class="award-label">正解チームに＋10点：</span>
+            <div id="award-buttons"></div>
+          </div>
+          <button class="btn-next hidden" id="next-btn" onclick="nextQuestion()">▶ 次の問題へ</button>
+          <button class="btn-end" onclick="confirmEndGame()">🏁 終了</button>
+        </div>
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- ===== Phase 4: Results ===== -->
+  <div id="phase-results" class="phase">
+    <div class="results-wrap">
+      <h1 class="results-title">🏆 最終結果発表</h1>
+      <div id="final-ranking"></div>
+      <div id="winner-banner"></div>
+      <div class="results-actions">
+        <button class="btn-start" onclick="restartGame()" style="font-size:1.25rem;padding:1rem 3rem;">
+          もう一度遊ぶ
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
